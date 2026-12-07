@@ -68,9 +68,9 @@ impl Cipher for ChaCha20Poly1305 {
         let (in_out, tag_out) = out.split_at_mut(plaintext.len());
         in_out.copy_from_slice(plaintext);
 
-        use chacha20poly1305::{AeadInPlace, KeyInit};
+        use chacha20poly1305::{AeadInOut, KeyInit};
         let tag = chacha20poly1305::ChaCha20Poly1305::new(&(**k).into())
-            .encrypt_in_place_detached(&full_nonce.into(), ad, in_out)
+            .encrypt_inout_detached(&full_nonce.into(), ad, in_out.into())
             .unwrap();
 
         tag_out.copy_from_slice(tag.as_ref())
@@ -92,9 +92,9 @@ impl Cipher for ChaCha20Poly1305 {
 
         let (in_out, tag_out) = in_out[..plaintext_len + 16].split_at_mut(plaintext_len);
 
-        use chacha20poly1305::{AeadInPlace, KeyInit};
+        use chacha20poly1305::{AeadInOut, KeyInit};
         let tag = chacha20poly1305::ChaCha20Poly1305::new(&(**k).into())
-            .encrypt_in_place_detached(&full_nonce.into(), ad, in_out)
+            .encrypt_inout_detached(&full_nonce.into(), ad, in_out.into())
             .unwrap();
         tag_out.copy_from_slice(tag.as_ref());
 
@@ -113,12 +113,12 @@ impl Cipher for ChaCha20Poly1305 {
         let mut full_nonce = [0u8; 12];
         full_nonce[4..].copy_from_slice(&nonce.to_le_bytes());
 
-        out.copy_from_slice(&ciphertext[..out.len()]);
-        let tag = &ciphertext[out.len()..];
+        let (ct, tag) = ciphertext.split_last_chunk::<16>().unwrap();
+        out.copy_from_slice(ct);
 
-        use chacha20poly1305::{AeadInPlace, KeyInit};
+        use chacha20poly1305::{AeadInOut, KeyInit};
         chacha20poly1305::ChaCha20Poly1305::new(&(**k).into())
-            .decrypt_in_place_detached(&full_nonce.into(), ad, out, tag.into())
+            .decrypt_inout_detached(&full_nonce.into(), ad, out.into(), tag.into())
             .map_err(|_| ())
     }
 
@@ -135,11 +135,13 @@ impl Cipher for ChaCha20Poly1305 {
         let mut full_nonce = [0u8; 12];
         full_nonce[4..].copy_from_slice(&nonce.to_le_bytes());
 
-        let (in_out, tag) = in_out[..ciphertext_len].split_at_mut(ciphertext_len - 16);
+        let (in_out, tag) = in_out[..ciphertext_len]
+            .split_last_chunk_mut::<16>()
+            .unwrap();
 
-        use chacha20poly1305::{AeadInPlace, KeyInit};
+        use chacha20poly1305::{AeadInOut, KeyInit};
         chacha20poly1305::ChaCha20Poly1305::new(&(**k).into())
-            .decrypt_in_place_detached(&full_nonce.into(), ad, in_out, tag.as_ref().into())
+            .decrypt_inout_detached(&full_nonce.into(), ad, in_out.into(), (&*tag).into())
             .map_err(|_| ())?;
 
         Ok(in_out.len())
@@ -166,9 +168,9 @@ impl Cipher for Aes256Gcm {
         let (in_out, tag_out) = out.split_at_mut(plaintext.len());
         in_out.copy_from_slice(plaintext);
 
-        use aes_gcm::{AeadInPlace, KeyInit};
+        use aes_gcm::{AeadInOut, KeyInit};
         let tag = aes_gcm::Aes256Gcm::new(&(**k).into())
-            .encrypt_in_place_detached(&full_nonce.into(), ad, in_out)
+            .encrypt_inout_detached(&full_nonce.into(), ad, in_out.into())
             .unwrap();
 
         tag_out.copy_from_slice(tag.as_ref())
@@ -190,9 +192,9 @@ impl Cipher for Aes256Gcm {
 
         let (in_out, tag_out) = in_out[..plaintext_len + 16].split_at_mut(plaintext_len);
 
-        use aes_gcm::{AeadInPlace, KeyInit};
+        use aes_gcm::{AeadInOut, KeyInit};
         let tag = aes_gcm::Aes256Gcm::new(&(**k).into())
-            .encrypt_in_place_detached(&full_nonce.into(), ad, in_out)
+            .encrypt_inout_detached(&full_nonce.into(), ad, in_out.into())
             .unwrap();
         tag_out.copy_from_slice(tag.as_ref());
 
@@ -211,12 +213,12 @@ impl Cipher for Aes256Gcm {
         let mut full_nonce = [0u8; 12];
         full_nonce[4..].copy_from_slice(&nonce.to_be_bytes());
 
-        out.copy_from_slice(&ciphertext[..out.len()]);
-        let tag = &ciphertext[out.len()..];
+        let (ct, tag) = ciphertext.split_last_chunk::<16>().unwrap();
+        out.copy_from_slice(ct);
 
-        use aes_gcm::{AeadInPlace, KeyInit};
+        use aes_gcm::{AeadInOut, KeyInit};
         aes_gcm::Aes256Gcm::new(&(**k).into())
-            .decrypt_in_place_detached(&full_nonce.into(), ad, out, tag.into())
+            .decrypt_inout_detached(&full_nonce.into(), ad, out.into(), tag.into())
             .map_err(|_| ())
     }
 
@@ -233,11 +235,13 @@ impl Cipher for Aes256Gcm {
         let mut full_nonce = [0u8; 12];
         full_nonce[4..].copy_from_slice(&nonce.to_be_bytes());
 
-        let (in_out, tag) = in_out[..ciphertext_len].split_at_mut(ciphertext_len - 16);
+        let (in_out, tag) = in_out[..ciphertext_len]
+            .split_last_chunk_mut::<16>()
+            .unwrap();
 
-        use aes_gcm::{AeadInPlace, KeyInit};
+        use aes_gcm::{AeadInOut, KeyInit};
         aes_gcm::Aes256Gcm::new(&(**k).into())
-            .decrypt_in_place_detached(&full_nonce.into(), ad, in_out, tag.as_ref().into())
+            .decrypt_inout_detached(&full_nonce.into(), ad, in_out.into(), (&*tag).into())
             .map_err(|_| ())?;
 
         Ok(in_out.len())
